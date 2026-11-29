@@ -5,6 +5,7 @@
  *   node scripts/deploy.mjs               构建 + 同步 desktop profile
  *   node scripts/deploy.mjs --skip-build  只同步（lib/ 已是新的）
  *   node scripts/deploy.mjs --check       只校验，不写盘
+ *   node scripts/deploy.mjs --skip-patch  不改 profile 里的第三方包补丁
  *   node scripts/deploy.mjs --profile=名字或绝对路径
  *
  * 环境变量：DSH_PROFILE / DSH_NODE_DIR / DSH_PNPM_MJS
@@ -17,6 +18,7 @@ import { execFileSync } from 'node:child_process';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
+import { patchTencentKlineHosts } from './patch-tencent-kline-hosts.mjs';
 
 const PROJECT = path.resolve(import.meta.dirname, '..');
 const PKG = 'dsh-trading-panel';
@@ -29,10 +31,12 @@ const getOpt = (n, dflt) => {
   return hit ? hit.slice(n.length + 3) : dflt;
 };
 
-// 默认用「正在跑本脚本的那个 node」所在目录；DSH 桌面端自带的运行时是同构的。
-const NODE_DIR = process.env.DSH_NODE_DIR || path.dirname(process.execPath);
+const NODE_DIR =
+  process.env.DSH_NODE_DIR ||
+  'D:/AI AGENT/deepseek harness/resources/runtime/primary-runtime/dependencies/node/bin';
 const PNPM_MJS =
-  process.env.DSH_PNPM_MJS || path.join(NODE_DIR, '..', 'pnpm', 'bin', 'pnpm.mjs');
+  process.env.DSH_PNPM_MJS ||
+  'D:/AI AGENT/deepseek harness/resources/runtime/primary-runtime/dependencies/pnpm/bin/pnpm.mjs';
 
 const fmt = (n) => n.toLocaleString('en-US');
 
@@ -119,6 +123,30 @@ function warnBundles(profile) {
   }
 }
 
+/**
+ * profile 里第三方包的补丁：包升级会把文件覆盖回官方版本，所以每次 deploy 重打一次
+ * （幂等，--check 只报状态）。补丁内容见 scripts/patch-tencent-kline-hosts.mjs 头注：
+ * 给腾讯日/周/月 K 的域名回退链补一个实测可用的同族域名，绕开持续的上游 501 WAF。
+ */
+function applyProviderPatches(profile) {
+  if (hasFlag('skip-patch')) {
+    console.log('▸ 第三方包补丁：--skip-patch 跳过');
+    return;
+  }
+  const result = patchTencentKlineHosts({ profile, check: hasFlag('check') });
+  if (result.status === 'missing-package') {
+    console.warn('⚠ 第三方包补丁：profile 未安装 @dshtrading/connector-tencent，跳过');
+    return;
+  }
+  if (result.status === 'unrecognized') {
+    console.warn(`⚠ 第三方包补丁：结构不符（包升级了？）${result.file}`);
+    return;
+  }
+  const verb =
+    { applied: '已打补丁', patched: '已是最新补丁', unpatched: '--check 显示未打补丁' }[result.status] ?? result.status;
+  console.log(`▸ 第三方包补丁：腾讯 K 线域名链 ${verb}\n  ${(result.hosts.join(' -> ') || '（未识别）')}`);
+}
+
 function main() {
   const profile = resolveProfile();
   console.log(`profile: ${profile}`);
@@ -139,6 +167,7 @@ function main() {
   }
 
   warnBundles(profile);
+  applyProviderPatches(profile);
 
   if (hasFlag('check')) {
     console.log('\n✓ 校验完成（未写盘）');

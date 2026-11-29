@@ -21,6 +21,8 @@ import { createChartStateStore } from '../trading/chart-state.ts'
 import { indicators, unmarkCustomIndicator } from '../trading/indicator-registry.ts'
 import { customIndicatorLoader } from '../trading/indicator-load.ts'
 import { stageViews } from '../trading/stage-views.ts'
+import { createHeatMapView } from '../trading/HeatMapStage.tsx'
+import { switchStageView } from '../trading/stage-store.ts'
 import { createTradingBridgeService } from '../trading/api.ts'
 import { OrderCard, WatchlistChipCard } from '../trading/toolview.tsx'
 import { marketFoldStore } from '../trading/fold-store.ts'
@@ -147,6 +149,18 @@ export function apply(ctx: ClientContext): void {
 
   ctx.reflect.provide('tradingStageViews', stageViews)
   ctx.reflect.provide('tradingBridge', createTradingBridgeService())
+
+  // 大盘云图（2026-11-29）：中栏第二个 tab。注册表是共享服务，第三方视图包也走
+  // 同一面；这里注册本包自带的视图（点选 → 写 selection → 切回行情）。
+  stageViews.register({
+    id: 'heatmap',
+    titleKey: 'stage.heatmap',
+    order: 10,
+    render: createHeatMapView((instrument) => {
+      selection.select(instrument)
+      switchStageView('quote')
+    }),
+  })
 
   ctx.slots.inject('tool.call.toolview', function* () {
     for (const market of ['crypto', 'us', 'cn', 'hk', 'futures', 'global'] as const) {

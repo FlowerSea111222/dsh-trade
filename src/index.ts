@@ -82,6 +82,123 @@ function writeBound(value: string | null): void {
   cachedRoot = null
 }
 
+/**
+ * 大盘云图数据（2026-11-29）：腾讯行情中心的 A 股榜单，一次 200 行、按成交额降序
+ * 翻页取前若干页，再按流通市值（ltsz，单位亿元）排序切片。
+ *
+ * 为什么不用 eastmoney clist：push2.eastmoney.com 在本机与代理下都不可达（000）；
+ * 为什么不在浏览器里直连：跨域 + CSP + 每次刷新打第三方接口。宿主侧 60s 缓存，
+ * 只有面板真的打开云图时才会有请求。
+ */
+const HEATMAP_TTL_MS = 60_000
+const HEATMAP_PAGE = 200
+const HEATMAP_URL = 'https://proxy.finance.qq.com/cgi/cgi-bin/rank/hs/getBoardRankList'
+
+interface HeatRow {
+  symbol: string
+  name: string
+  pct: number
+  cap: number
+  amount: number
+}
+
+interface HeatPayload {
+  ok: true
+  market: 'cn'
+  source: string
+  fetchedAt: string
+  rows: HeatRow[]
+  stats: { up: number; down: number; flat: number; medianPct: number; totalCap: number }
+}
+
+let cachedHeatmap: { at: number; pages: number; limit: number; value: HeatPayload } | null = null
+
+/** 腾讯代码（sh600519 / sz000001 / bj830799）→ 市场规范词汇（600519.SH）。 */
+function cnSymbolOf(code: string): string {
+  const raw = code.trim().toLowerCase()
+  const digits = raw.slice(2).toUpperCase()
+  if (raw.startsWith('sh')) return `${digits}.SH`
+  if (raw.startsWith('sz')) return `${digits}.SZ`
+  if (raw.startsWith('bj')) return `${digits}.BJ`
+  return code.trim().toUpperCase()
+}
+
+async function fetchHeatmap(pages: number, limit: number): Promise<HeatPayload> {
+  const now = Date.now()
+  if (cachedHeatmap !== null && cachedHeatmap.pages === pages && cachedHeatmap.limit === limit
+    && now - cachedHeatmap.at < HEATMAP_TTL_MS) {
+    return cachedHeatmap.value
+  }
+  const rows: HeatRow[] = []
+  const seen = new Set<string>()
+  for (let page = 0; page < pages; page += 1) {
+    const query = new URLSearchParams({
+      board_code: 'aStock',
+      sort_type: 'turnover',
+      direct: 'down',
+      offset: String(page * HEATMAP_PAGE),
+      count: String(HEATMAP_PAGE),
+    })
+    const response = await fetch(`${HEATMAP_URL}?${query.toString()}`, {
+      headers: { 'user-agent': 'Mozilla/5.0', referer: 'https://gu.qq.com/' },
+    })
+    if (!response.ok) throw new Error(`tencent rank HTTP ${response.status}`)
+    const wire = await response.json() as { code?: number; data?: { rank_list?: HeatRowRaw[] } }
+    const list = wire.data?.rank_list
+    if (!Array.isArray(list) || list.length === 0) break
+    for (const item of list) {
+      const type = typeof item.stock_type === 'string' ? item.stock_type : ''
+      if (type !== '' && !type.startsWith('GP-A')) continue
+      const symbol = cnSymbolOf(String(item.code ?? ''))
+      if (symbol === '' || seen.has(symbol)) continue
+      const cap = Number(item.ltsz)
+      const pct = Number(item.zdf)
+      if (!Number.isFinite(cap) || cap <= 0) continue
+      seen.add(symbol)
+      rows.push({
+        symbol,
+        name: String(item.name ?? symbol),
+        pct: Number.isFinite(pct) ? pct : 0,
+        cap,
+        amount: Number.isFinite(Number(item.turnover)) ? Number(item.turnover) / 10000 : 0,
+      })
+    }
+  }
+  if (rows.length === 0) throw new Error('tencent rank returned no A-share rows')
+  rows.sort((a, b) => b.cap - a.cap)
+  const kept = rows.slice(0, limit)
+  const sorted = kept.map(row => row.pct).sort((a, b) => a - b)
+  const mid = sorted.length === 0 ? 0 : (sorted.length % 2 === 1
+    ? sorted[(sorted.length - 1) / 2]
+    : (sorted[sorted.length / 2 - 1] + sorted[sorted.length / 2]) / 2)
+  const value: HeatPayload = {
+    ok: true,
+    market: 'cn',
+    source: 'tencent:getBoardRankList',
+    fetchedAt: new Date().toISOString(),
+    rows: kept,
+    stats: {
+      up: kept.filter(row => row.pct > 0).length,
+      down: kept.filter(row => row.pct < 0).length,
+      flat: kept.filter(row => row.pct === 0).length,
+      medianPct: Math.round(mid * 100) / 100,
+      totalCap: Math.round(kept.reduce((sum, row) => sum + row.cap, 0)),
+    },
+  }
+  cachedHeatmap = { at: now, pages, limit, value }
+  return value
+}
+
+interface HeatRowRaw {
+  code?: string
+  name?: string
+  pct?: string
+  zdf?: string
+  ltsz?: string
+  turnover?: string
+  stock_type?: string
+}
+
 interface WorkspaceRow {
   path: string
   name: string
@@ -460,5 +577,32 @@ export function apply(ctx: {
       }
     }
     ctx.effect(() => webServer.register({ kind: 'prefix', path: MOUNT, handler }), 'dsh-trading-panel: /dshtrading-panel/api/files route')
+
+    // 大盘云图（独立前缀，路径语义与 reports 分开）：`/dshtrading-panel/api/heatmap`
+    // 只服务云图数据，宿主侧 60s 缓存，打开云图页签才会打腾讯榜单接口。
+    const heatmapHandler = async (req: IncomingMessage, res: ServerResponse): Promise<void> => {
+      const rejection = connection.requestRejection(req)
+      if (rejection !== undefined) {
+        res.writeHead(rejection)
+        res.end(rejection === 401 ? 'unauthorized' : 'forbidden')
+        return
+      }
+      const url = new URL(req.url ?? '/', 'http://dsh.local')
+      if (req.method !== 'GET') {
+        sendJson(res, 405, { ok: false, code: 'HEATMAP_METHOD', message: 'GET only' })
+        return
+      }
+      const pagesRaw = Number(url.searchParams.get('pages') ?? '8')
+      const limitRaw = Number(url.searchParams.get('limit') ?? '600')
+      const pages = Math.min(16, Math.max(1, Number.isFinite(pagesRaw) ? Math.round(pagesRaw) : 8))
+      const limit = Math.min(1200, Math.max(50, Number.isFinite(limitRaw) ? Math.round(limitRaw) : 600))
+      try {
+        sendJson(res, 200, await fetchHeatmap(pages, limit))
+      } catch (error) {
+        const message = error instanceof Error ? error.message : String(error)
+        sendJson(res, 502, { ok: false, code: 'HEATMAP_UPSTREAM', message })
+      }
+    }
+    ctx.effect(() => webServer.register({ kind: 'prefix', path: '/dshtrading-panel/api/heatmap', handler: heatmapHandler }), 'dsh-trading-panel: /dshtrading-panel/api/heatmap route')
   })
 }

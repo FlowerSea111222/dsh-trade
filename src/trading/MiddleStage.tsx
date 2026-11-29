@@ -7,11 +7,11 @@
  * 中栏 tab。同一时刻仅挂载活动视图（切换即卸载，图表态由 store/localStorage
  * 承接，后台视图零渲染开销）。
  */
-import { useState, useSyncExternalStore } from 'react'
+import { useSyncExternalStore } from 'react'
 import type { ComponentType } from 'react'
 import type { InjectFace, PropsLocale, PropsRuntime } from '@deepseek-ai/dsh-client-ui-slots'
-import { readJson, writeJson } from './store.ts'
 import { stageViews } from './stage-views.ts'
+import { getStageView, subscribeStageView, switchStageView } from './stage-store.ts'
 import { QuoteStage } from './QuoteStage.tsx'
 import type { MarketLocaleKey } from './contract.ts'
 import type { ChartState } from './chart-state.ts'
@@ -27,22 +27,6 @@ export interface MiddleViewDefinition {
   titleKey: MarketLocaleKey
   order?: number
   render: ComponentType<import('./stage-views.ts').StageViewProps>
-}
-
-const STAGE_KEY = 'dshtrading.stage.v1'
-
-function isRegisteredView(raw: unknown): boolean {
-  return typeof raw === 'string' && stageViews.get(raw) !== undefined
-}
-
-function readStageView(): string {
-  const raw = readJson<unknown>(STAGE_KEY, 'quote')
-  // 持久化值指向未安装的插件视图（卸载场景）→ 回落 quote。
-  return isRegisteredView(raw) ? raw as string : 'quote'
-}
-
-function writeStageView(view: string): void {
-  writeJson(STAGE_KEY, view)
 }
 
 /** Registration-side business face. */
@@ -71,14 +55,13 @@ export type MiddleStageProps =
   & GuiApprovalContextProps
 
 export function MiddleStage({ t, useSelection, useChart, toggleIndicator, setIndicatorParams, setIndicatorVisible, setIndicatorScope, removeIndicator, deleteIndicator, guiSessionId }: MiddleStageProps) {
-  // 名册响应式：registry 版本号驱动 tab 条重渲染；当前视图是普通 state
-  // （readStageView 净化 localStorage 脏值）。
+  // 名册响应式：registry 版本号驱动 tab 条重渲染；当前视图走共享 store
+  // （stage-store.ts 净化 localStorage 脏值，并让任意视图能主动切换）。
   useSyncExternalStore(stageViews.subscribe, stageViews.getVersion)
-  const [view, setView] = useState<string>(readStageView)
+  const view = useSyncExternalStore(subscribeStageView, getStageView)
 
   const switchView = (next: string): void => {
-    setView(next)
-    writeStageView(next)
+    switchStageView(next)
   }
 
   return (

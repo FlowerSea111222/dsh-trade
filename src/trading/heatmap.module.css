@@ -1,0 +1,172 @@
+/* HeatMapStage —— 中栏「大盘云图」：treemap 面积=流通市值，颜色=涨跌幅。 */
+
+.root {
+  height: 100%;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  background: var(--dsw-futu-bg-base, #fff);
+}
+
+.legend {
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 6px 10px;
+  border-bottom: 1px solid var(--dsw-futu-border-subtle, #eef0f3);
+  font-size: 11px;
+  color: var(--dsw-futu-text-tertiary, #8b929c);
+  white-space: nowrap;
+  overflow: hidden;
+}
+
+.legendTitle {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.counts {
+  display: flex;
+  gap: 8px;
+  font-variant-numeric: tabular-nums;
+}
+
+.up { color: #d3262a; }
+.down { color: #237a4d; }
+.flat { color: var(--dsw-futu-text-tertiary, #8b929c); }
+.median { color: var(--dsw-futu-text-secondary, #5b626c); }
+
+.scale {
+  margin-left: auto;
+  display: flex;
+  gap: 1px;
+  flex: none;
+}
+
+.scale i {
+  display: block;
+  width: 13px;
+  height: 8px;
+  border-radius: 1px;
+}
+
+.stamp {
+  flex: none;
+  font-variant-numeric: tabular-nums;
+  color: var(--dsw-futu-text-tertiary, #8b929c);
+}
+
+.canvas {
+  position: relative;
+  flex: 1 1 auto;
+  min-height: 0;
+  margin: 6px;
+  overflow: hidden;
+}
+
+.state {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 12px;
+  color: var(--dsw-futu-text-tertiary, #8b929c);
+  text-align: center;
+  padding: 12px;
+}
+
+.tile {
+  position: absolute;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 1px;
+  padding: 1px 2px;
+  border: 0;
+  border-radius: 2px;
+  cursor: pointer;
+  overflow: hidden;
+  color: #fff;
+  text-shadow: 0 1px 2px rgba(0, 0, 0, 0.45);
+  transition: filter 0.12s ease;
+}
+
+.tile:hover {
+  filter: brightness(1.18);
+  outline: 1px solid rgba(255, 255, 255, 0.55);
+  outline-offset: -1px;
+  z-index: 2;
+}
+
+.tile:focus-visible {
+  outline: 2px solid #fff;
+  outline-offset: -2px;
+  z-index: 3;
+}
+
+.name {
+  max-width: 100%;
+  line-height: 1.15;
+  font-weight: 600;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.pct {
+  line-height: 1.1;
+  font-variant-numeric: tabular-nums;
+  opacity: 0.95;
+}
+
+.cap {
+  line-height: 1.1;
+  opacity: 0.72;
+  font-variant-numeric: tabular-nums;
+}
+
+.tip {
+  position: absolute;
+  z-index: 6;
+  min-width: 150px;
+  padding: 7px 9px;
+  border-radius: 6px;
+  border: 1px solid var(--dsw-futu-border-default, #e3e6ea);
+  background: var(--dsw-futu-bg-elevated, #fff);
+  box-shadow: 0 6px 18px rgba(0, 0, 0, 0.18);
+  pointer-events: none;
+  font-size: 11px;
+  color: var(--dsw-futu-text-secondary, #5b626c);
+}
+
+.tipName {
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--dsw-futu-text-primary, #1a1e24);
+  margin-bottom: 4px;
+  white-space: nowrap;
+}
+
+.tipName span {
+  font-weight: 400;
+  color: var(--dsw-futu-text-tertiary, #8b929c);
+  margin-left: 4px;
+}
+
+.tipRow {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 14px;
+  line-height: 1.7;
+}
+
+.tipRow b {
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  color: var(--dsw-futu-text-primary, #1a1e24);
+}

@@ -235,6 +235,8 @@ export function QuoteStage({ t, useSelection, useChart, toggleIndicator, setIndi
   })
   const [daily, setDaily] = useState<Kline[] | null>(null)
   const [klines, setKlines] = useState<Kline[] | null>(null)
+  /** klines 当前属于哪只标的：换标的的 render 早于清场 effect 一拍，靠它拒绝跨标的绘制。 */
+  const [klinesSymbol, setKlinesSymbol] = useState<string | null>(null)
   /** klines 所属级别：切级别后旧的上一级别数据在途期间不得被当成新级别数据消费
    * （五日级别尤其致命——拿日 K 当 1m 分组会算出假的量比档位）。 */
   const [klinesInterval, setKlinesInterval] = useState<string | null>(null)
@@ -455,6 +457,7 @@ export function QuoteStage({ t, useSelection, useChart, toggleIndicator, setIndi
       setKlines(prev => restoreFormingBar(rows, prev ?? [], lastTickerRef.current, barSourceRef.current, { market, interval: chartInterval }))
       // 1d 下「日 K 参考」与这一拍是同一个 URL、同一份数据：落地时顺带喂头部昨收/涨跌的
       // 参考序列（见下面的日K参考 effect），不再另发第二条 750 根请求。
+      setKlinesSymbol(symbol)
       if (chartInterval === '1d') setDaily(rows)
       setKlinesInterval(chartInterval)
       setKlinesProvider(page?.provider)
@@ -625,6 +628,7 @@ export function QuoteStage({ t, useSelection, useChart, toggleIndicator, setIndi
   // 换标的：立即清场
   useEffect(() => {
     setKlines(null)
+    setKlinesSymbol(null)
     setKlinesInterval(null)
     setKlinesProvider(undefined)
     // 上一只标的的快照不得被新标的的重取落地复原——换标的后等新标的自己的 ticker。
@@ -653,15 +657,20 @@ export function QuoteStage({ t, useSelection, useChart, toggleIndicator, setIndi
   // 五日级别的 bar 来自非 active 的源（按能力跨源兜底）时，该级别的价格也向同一源取，
   // 否则两个源会混进同一根 bar；bar 源与 active 相同时不多发一个请求——始终只有这一条
   // ticker 轮询，只是它按当前级别选源。
+  const tickerRequestRef = useRef('')
   usePoll(async () => {
     if (market === undefined || symbol === undefined) return
+    const request = `${market}:${symbol}`
+    tickerRequestRef.current = request
     const active = providers[market]
     const barProvider = klinesInterval === FIVE_DAY_INTERVAL ? klinesProvider : undefined
     const requestProvider = fiveDayTickerProvider(barProvider, active)
     try {
       const outcome = await fetchTickers(market, [symbol], requestProvider)
+      // 竞态守卫（同 klines poll）：慢响应回来时已切标的 → 丢弃，旧标的的快照不得并入新序列。
+      if (tickerRequestRef.current !== request) return
       const result = outcome[symbol]
-      if (result?.ok) {
+      if (result?.ok && result.ticker.symbol === symbol) {
         // 合并判据：图上这条序列解析出的源与 ticker 本次取数的源一致才合并；任一端未知
         // 时维持现行 5s 合并行为——「还没问到」不等于「不同源」。
         const tickerSource = requestProvider ?? active
@@ -891,7 +900,13 @@ export function QuoteStage({ t, useSelection, useChart, toggleIndicator, setIndi
       ...(group.auxEmptyKey !== undefined ? { emptyNotice: t(auxEmptyNoticeKey(group.auxEmptyKey)) } : {}),
     })), [indicatorGroups, t])
 
-  const bars = useMemo(() => seriesKlines?.map(toBar) ?? [], [seriesKlines])
+  // 只在序列确属当前标的时才喂图表：否则换标的后的第一帧会用上一只的 bar 配上新的
+  // dataKey（TvChart 的 dataKey 变了就全量 setData，等于把旧序列登记成新标的），
+  // 右轴百分比锚点随即按新标的昨收换算 → 出现 20000% 这类荒诞刻度。
+  const bars = useMemo(
+    () => (klinesSymbol !== null && klinesSymbol === symbol ? seriesKlines?.map(toBar) ?? [] : []),
+    [seriesKlines, klinesSymbol, symbol],
+  )
 
   const readoutIndex = hoverIndex ?? (seriesKlines !== null && seriesKlines.length > 0 ? seriesKlines.length - 1 : null)
   const readoutCandle = seriesKlines !== null && readoutIndex !== null ? seriesKlines[readoutIndex] : undefined
