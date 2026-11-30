@@ -15,6 +15,7 @@ import path from 'node:path'
 import type { IncomingMessage, ServerResponse } from 'node:http'
 import { parseReport, reportChanges, reportSignals } from './watch-parse.ts'
 import { nodeProbe, pickWatchRoot, type RootChoice } from './watch-root.ts'
+import { fetchIndices } from './indices.ts'
 
 export const name = 'dsh-trading-panel'
 
@@ -604,5 +605,30 @@ export function apply(ctx: {
       }
     }
     ctx.effect(() => webServer.register({ kind: 'prefix', path: '/dshtrading-panel/api/heatmap', handler: heatmapHandler }), 'dsh-trading-panel: /dshtrading-panel/api/heatmap route')
+
+    // 全球指数条（独立前缀）：`/dshtrading-panel/api/indices`
+    // 不依赖连接器：腾讯为主（沪深港美英），新浪补日经/DAX；20s 缓存，带交易状态。
+    const indicesHandler = async (req: IncomingMessage, res: ServerResponse): Promise<void> => {
+      const rejection = connection.requestRejection(req)
+      if (rejection !== undefined) {
+        res.writeHead(rejection)
+        res.end(rejection === 401 ? 'unauthorized' : 'forbidden')
+        return
+      }
+      if (req.method !== 'GET') {
+        sendJson(res, 405, { ok: false, code: 'INDICES_METHOD', message: 'GET only' })
+        return
+      }
+      try {
+        sendJson(res, 200, await fetchIndices())
+      } catch (error) {
+        sendJson(res, 502, {
+          ok: false,
+          code: 'INDICES_UPSTREAM',
+          message: error instanceof Error ? error.message : String(error),
+        })
+      }
+    }
+    ctx.effect(() => webServer.register({ kind: 'prefix', path: '/dshtrading-panel/api/indices', handler: indicesHandler }), 'dsh-trading-panel: /dshtrading-panel/api/indices route')
   })
 }

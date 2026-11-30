@@ -214,3 +214,12 @@
   background: var(--dsw-futu-accent, #4c8dff);
   opacity: 0.3;
 }
+
+/* 左栏 = 全球指数条（固定高度）+ 自选列表（吃满剩余高度）。 */
+.sidebarSlot {
+  flex: 1 1 auto;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}

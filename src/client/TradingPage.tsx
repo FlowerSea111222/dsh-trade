@@ -16,6 +16,7 @@ import type { FoldStore } from '../trading/fold-store.ts'
 import type { Observable, SelectionState, WatchlistGroupOpResult, WatchlistGroupsState, WatchlistSortMode, WatchlistSortPrefs, WatchlistSortZone, Watchlists } from '../trading/store.ts'
 import type { Instrument, MarketId } from '../trading/types.ts'
 import { MarketSidebar } from '../trading/MarketSidebar.tsx'
+import { GlobalIndexBar } from './GlobalIndexBar.tsx'
 import { MiddleStage } from '../trading/MiddleStage.tsx'
 import { ScheduledTasksPanel } from '../trading/ScheduledTasksPanel.tsx'
 import { FlashPanel } from '../trading/FlashPanel.tsx'
@@ -277,6 +278,8 @@ export function TradingPage({ t, face }: { t: T; face: TradingFace }) {
           ref={leftRef}
           style={leftW === null ? undefined : { flexBasis: leftW, width: leftW }}
         >
+          <GlobalIndexBar t={t} />
+          <div className={css.sidebarSlot}>
           <MarketSidebar
             t={t}
             useSelection={useSelection}
@@ -297,6 +300,7 @@ export function TradingPage({ t, face }: { t: T; face: TradingFace }) {
             cycleSort={face.sidebar.cycleSort}
             onFold={() => { setLeftCollapsed(true) }}
                       />
+          </div>
         </aside>
       )}
 
