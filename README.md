@@ -8,6 +8,9 @@
 
 ## 特性
 
+- **左栏全球指数条**：上证/深成/创业板/沪深300/科创50/恒指/恒生科技/道指/纳指/标普500/纳指100/日经225/富时100/DAX，20 秒刷新，带「交易中/盘前/午间休市/已收盘」标签；点任意一行 → 中栏直接切到该指数的 K 线。齿轮里勾选要显示的条目（存 localStorage）。
+- **K 线画图**：行情工具栏「画图」开关，支持直线与自由笔画，默认红色；6 色调色板、撤销、清除；锚点存「逻辑下标 + 价格」，平移/缩放/换周期不跑位，按「标的:周期」分别持久化。
+
 - **一个插件、一个入口**：9 个上游 bundle（base / bot-api / cn / us / hk / futures / global / gui / …）的 55 行 patch 合并进本包的 `cordis.patch.yml`，插件列表里只留 `dsh-trading-panel` 一行。
 - **导航行 + main 面板**：`sidebar.panellist` 注册入口图标，`main` 注册整页；不占用 `shell.overlay`，与宿主侧栏、宿主自己的面板互不重叠。
 - **三列可拖宽**：左栏 200–560px、右列 260–860px，拖手柄实时预览，中栏保底 380px；宽度记 `localStorage`，双击手柄复位。
@@ -97,6 +100,13 @@ cordis.patch.yml       55 行上游 patch + 1 行壳行替换
 - **数据面**：宿主半 `/dshtrading-panel/api/heatmap?pages=16&limit=600`，取腾讯行情排行（16 页 × 200 只 ≈ 3200 只活跃标的）后按流通市值取前 600，60s 缓存；上游不可用时返回 502 `HEATMAP_UPSTREAM`，前端显示「云图数据不可用」而不是空白。
 
 取的是「活跃度前 3200 只里市值最大的 600 只」，不是全市场 5000+ 只——treemap 的块数再多就看不清了；如需完整覆盖，可把 `pages` 调到上限 16、`limit` 调到 1200。
+
+## 指数条与画图
+
+- 指数数据由宿主半 `src/indices.ts` 直连腾讯 `qt.gtimg.cn`（GBK，需 `Referer: gu.qq.com`）与新浪 `hq.sinajs.cn`（补日经/DAX），路由 `/dshtrading-panel/api/indices`，20s 缓存；交易状态按各市场本地时段表判定（`MARKET_TZ` + `SESSIONS`），周末一律「已收盘」。
+- 可点的指数映射在 `src/client/GlobalIndexBar.tsx` 的 `SELECTABLE`：A 股/港股/美股指数走连接器（美股需代理），日经/DAX/富时暂无连接器市场，只展示不可点。
+- 截图：`docs/screenshot-index-click.png`（点指数切 K 线）、`docs/screenshot-draw.png`（画图）。
+- 画图覆盖层 `src/trading/ChartDrawLayer.tsx` 读 `TvChart` 挂在容器上的 `__dshtradingChart = { chart, series }`，用 `coordinateToLogical/coordinateToPrice` 存点、`logicalToCoordinate/priceToCoordinate` 回绘；数据存 `dshtrading.panel.draw.v1.<market>:<symbol>:<interval>`。
 
 ## 与上游的差异
 

@@ -432,6 +432,9 @@ function TvChartImpl(props: TvChartProps): React.JSX.Element {
     })
     candleRef.current = candles
 
+    // 画图覆盖层用：把图表实例与主蜡烛序列挂到容器上（覆盖层据 logical/price ↔ 像素换算）。
+    ;(container as unknown as { __dshtradingChart?: unknown }).__dshtradingChart = { chart, series: candles }
+
     // 右轴镜像序列（主图 pane）：三根透明 LineSeries 把右轴数值范围钉在与左轴
     // 完全相同的价位集合上（最高/最低包络对齐蜡烛+主图指标的 autoscale 范围，
     // 收盘序列负责轴上当前价百分比徽标）。百分比只出现在标签 formatter 里——
@@ -489,6 +492,7 @@ function TvChartImpl(props: TvChartProps): React.JSX.Element {
       chart.unsubscribeCrosshairMove(onCrosshair)
       mainRefs.current.clear()
       subRefs.current.clear()
+      delete (container as unknown as { __dshtradingChart?: unknown }).__dshtradingChart
       chart.remove()
       chartRef.current = null
       candleRef.current = null

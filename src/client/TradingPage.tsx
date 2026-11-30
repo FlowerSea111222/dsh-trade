@@ -17,6 +17,7 @@ import type { Observable, SelectionState, WatchlistGroupOpResult, WatchlistGroup
 import type { Instrument, MarketId } from '../trading/types.ts'
 import { MarketSidebar } from '../trading/MarketSidebar.tsx'
 import { GlobalIndexBar } from './GlobalIndexBar.tsx'
+import { switchStageView } from '../trading/stage-store.ts'
 import { MiddleStage } from '../trading/MiddleStage.tsx'
 import { ScheduledTasksPanel } from '../trading/ScheduledTasksPanel.tsx'
 import { FlashPanel } from '../trading/FlashPanel.tsx'
@@ -278,7 +279,14 @@ export function TradingPage({ t, face }: { t: T; face: TradingFace }) {
           ref={leftRef}
           style={leftW === null ? undefined : { flexBasis: leftW, width: leftW }}
         >
-          <GlobalIndexBar t={t} />
+          <GlobalIndexBar
+            t={t}
+            onSelect={(target) => {
+              // 点指数 = 选中这只指数并切回「行情」，中栏直接画它的 K 线。
+              face.sidebar.selectInstrument({ market: target.market as MarketId, symbol: target.symbol, name: target.name })
+              switchStageView('quote')
+            }}
+          />
           <div className={css.sidebarSlot}>
           <MarketSidebar
             t={t}

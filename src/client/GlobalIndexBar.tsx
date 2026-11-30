@@ -76,11 +76,28 @@ function formatPrice(value: number): string {
   return value.toLocaleString('zh-CN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })
 }
 
-export interface GlobalIndexBarProps {
-  t: (key: MarketLocaleKey) => string
+/** 指数条 id → 连接器可识别的标的：点一下切到该指数的 K 线。 */
+const SELECTABLE: Record<string, { market: string; symbol: string }> = {
+  sh000001: { market: 'cn', symbol: 'sh000001' },
+  sz399001: { market: 'cn', symbol: 'sz399001' },
+  sz399006: { market: 'cn', symbol: 'sz399006' },
+  sh000300: { market: 'cn', symbol: 'sh000300' },
+  sh000688: { market: 'cn', symbol: 'sh000688' },
+  hkHSI: { market: 'hk', symbol: 'hkHSI' },
+  hkHSTECH: { market: 'hk', symbol: 'hkHSTECH' },
+  usDJI: { market: 'us', symbol: '^DJI' },
+  usIXIC: { market: 'us', symbol: '^IXIC' },
+  usINX: { market: 'us', symbol: '^GSPC' },
+  usNDX: { market: 'us', symbol: '^NDX' },
 }
 
-export function GlobalIndexBar({ t }: GlobalIndexBarProps): React.ReactElement {
+export interface GlobalIndexBarProps {
+  t: (key: MarketLocaleKey) => string
+  /** 点某一行：切到该指数在行情页的 K 线。 */
+  onSelect?: (target: { market: string; symbol: string; name: string }) => void
+}
+
+export function GlobalIndexBar({ t, onSelect }: GlobalIndexBarProps): React.ReactElement {
   const [rows, setRows] = useState<IndexRow[]>([])
   const [ids, setIds] = useState<string[]>(() => (typeof window === 'undefined' ? DEFAULT_IDS : readIds()))
   const [failed, setFailed] = useState(false)
@@ -192,8 +209,26 @@ export function GlobalIndexBar({ t }: GlobalIndexBarProps): React.ReactElement {
       ) : null}
 
       <div className={css.list}>
-        {visible.map((row) => (
-          <div key={row.id} className={css.row} data-status={row.status}>
+        {visible.map((row) => {
+          const target = SELECTABLE[row.id] ?? null
+          const clickable = Boolean(target && onSelect)
+          return (
+          <div
+            key={row.id}
+            className={css.row}
+            data-status={row.status}
+            data-clickable={clickable ? 'true' : undefined}
+            role={clickable ? 'button' : undefined}
+            tabIndex={clickable ? 0 : undefined}
+            title={clickable ? `${row.name} · 点击查看 K 线` : `${row.name} · ${row.id}`}
+            onClick={() => { if (target && onSelect) onSelect({ ...target, name: row.name }) }}
+            onKeyDown={(event) => {
+              if (!clickable || !target || !onSelect) return
+              if (event.key !== 'Enter' && event.key !== ' ') return
+              event.preventDefault()
+              onSelect({ ...target, name: row.name })
+            }}
+          >
             <span className={css.name} title={row.name}>{row.name}</span>
             <span className={css.price}>{formatPrice(row.price)}</span>
             <span
@@ -207,7 +242,8 @@ export function GlobalIndexBar({ t }: GlobalIndexBarProps): React.ReactElement {
             </span>
             <span className={css.status} data-status={row.status}>{statusText(row.status)}</span>
           </div>
-        ))}
+          )
+        })}
         {visible.length === 0 ? (
           <div className={css.empty}>
             {failed ? (t('panel.indicesError') || '指数数据不可用') : (t('panel.indicesEmpty') || '暂无指数数据')}

@@ -1,0 +1,86 @@
+/* 画图覆盖层：画布铺满 chartBox，不绘制时不吃指针事件。 */
+
+.canvas {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+  z-index: 6;
+}
+
+.canvas[data-active='true'] {
+  pointer-events: auto;
+  cursor: crosshair;
+}
+
+.toolbar {
+  position: absolute;
+  top: 6px;
+  right: 8px;
+  z-index: 7;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 6px;
+  border: 1px solid var(--dsw-futu-border-default, #e3e6ea);
+  border-radius: 8px;
+  background: color-mix(in srgb, var(--dsw-futu-bg-elevated, #ffffff) 92%, transparent);
+  box-shadow: 0 4px 14px rgba(0, 0, 0, 0.16);
+  backdrop-filter: blur(6px);
+}
+
+.tools {
+  display: inline-flex;
+  gap: 2px;
+}
+
+.tool {
+  height: 22px;
+  padding: 0 7px;
+  border: none;
+  border-radius: 5px;
+  background: transparent;
+  color: var(--dsw-futu-text-secondary, #6b7280);
+  font-size: 11px;
+  line-height: 22px;
+  cursor: pointer;
+  white-space: nowrap;
+}
+
+.tool:hover {
+  background: var(--dsw-futu-bg-hover, rgba(0, 0, 0, 0.06));
+  color: var(--dsw-futu-text-primary, #1a1e24);
+}
+
+.tool[data-active='true'] {
+  background: color-mix(in srgb, var(--dsw-futu-accent, #3b82f6) 18%, transparent);
+  color: var(--dsw-futu-text-primary, #1a1e24);
+}
+
+.colors {
+  display: inline-flex;
+  gap: 4px;
+  padding: 0 4px;
+  border-left: 1px solid var(--dsw-futu-border-default, #e3e6ea);
+  border-right: 1px solid var(--dsw-futu-border-default, #e3e6ea);
+}
+
+.swatch {
+  width: 13px;
+  height: 13px;
+  padding: 0;
+  border: 1px solid rgba(0, 0, 0, 0.18);
+  border-radius: 50%;
+  cursor: pointer;
+}
+
+.swatch[data-active='true'] {
+  box-shadow: 0 0 0 2px var(--dsw-futu-bg-elevated, #ffffff), 0 0 0 3px currentColor;
+}
+
+.hint {
+  font-size: 10px;
+  color: var(--dsw-futu-text-tertiary, #9aa1ac);
+  white-space: nowrap;
+}

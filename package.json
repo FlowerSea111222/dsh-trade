@@ -1,6 +1,6 @@
 {
   "name": "dsh-trading-panel",
-  "version": "0.3.0",
+  "version": "0.3.1",
   "private": true,
   "type": "module",
   "description": "交易工作台面板：把 dsh-trading 三栏交易界面做成 DSH 客户端左侧导航行 + 全页面板",

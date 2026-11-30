@@ -17,6 +17,7 @@ import {
   type GuiApprovalContextProps, type OrderIntentTracker,
 } from './gui-approval.ts'
 import { TvChart, toBar } from './TvChart.tsx'
+import { ChartDrawLayer, type DrawTool } from './ChartDrawLayer.tsx'
 import { FundamentalsStage } from './FundamentalsStage.tsx'
 import { DerivativesPane } from './DerivativesPane.tsx'
 import { DerivativesStage } from './DerivativesStage.tsx'
@@ -266,6 +267,9 @@ export function QuoteStage({ t, useSelection, useChart, toggleIndicator, setIndi
    */
   const [kdasMenu, setKdasMenu] = useState<{ index: number; x: number; y: number; placed: { x: number; y: number } | null } | null>(null)
   const chartBoxRef = useRef<HTMLDivElement | null>(null)
+  /** 画图覆盖层：开关与当前工具（直线/自由笔画）；配色默认红，可换。 */
+  const [drawOpen, setDrawOpen] = useState<boolean>(false)
+  const [drawTool, setDrawTool] = useState<DrawTool>('line')
   /** 行情板块页签（图表 | 基本面 | 新闻 | 公告）：跨标的保持。 */
   const [stageTab, setStageTab] = useState<'chart' | 'derivatives' | 'fundamentals' | 'news' | 'announcements'>('chart')
   // 渲染期页签归一（issue #54 评审 L3）：衍生品页签是 crypto 专属，切到非 crypto
@@ -1188,6 +1192,17 @@ export function QuoteStage({ t, useSelection, useChart, toggleIndicator, setIndi
           >
             {t('orderbook.toggle')}
           </button>
+          {/* 画图（直线/自由笔画）：覆盖层吃指针事件，按钮紧挨盘口 */}
+          <button
+            type="button"
+            className={css.pickerButton}
+            data-active={drawOpen ? 'true' : undefined}
+            aria-pressed={drawOpen}
+            title={t('draw.toggle') || '画图'}
+            onClick={() => { setDrawOpen((open) => !open) }}
+          >
+            {t('draw.toggle') || '画图'}
+          </button>
           {/* 策略信号标记开关（issue #41） */}
           <button
             type="button"
@@ -1349,6 +1364,14 @@ export function QuoteStage({ t, useSelection, useChart, toggleIndicator, setIndi
                 onBarContextMenu={openKdasMenu}
               />
             )}
+            <ChartDrawLayer
+              hostRef={chartBoxRef}
+              dataKey={`${market ?? ''}:${symbol ?? ''}:${chartInterval}`}
+              active={drawOpen && viewTab === 'chart'}
+              tool={drawTool}
+              onToolChange={setDrawTool}
+              t={t}
+            />
             {kdasMenu !== null && seriesKlines !== null && market !== undefined && symbol !== undefined && (() => {
               const hitBar = seriesKlines[kdasMenu.index]
               if (hitBar === undefined) return null

@@ -246,3 +246,21 @@
   color: var(--dsw-futu-text-primary, #1a1e24);
   background: var(--dsw-futu-bg-hover, rgba(0, 0, 0, 0.04));
 }
+
+/* 可点的指数行：悬停/键盘聚焦给一点反馈，别抢了行情主色。 */
+.row[data-clickable='true'] {
+  cursor: pointer;
+}
+
+.row[data-clickable='true']:hover {
+  background: var(--dsw-futu-bg-hover, rgba(0, 0, 0, 0.05));
+}
+
+.row[data-clickable='true']:focus-visible {
+  outline: 1px solid var(--dsw-futu-accent, #3b82f6);
+  outline-offset: -1px;
+}
+
+.row[data-clickable='true']:active {
+  background: color-mix(in srgb, var(--dsw-futu-accent, #3b82f6) 14%, transparent);
+}
