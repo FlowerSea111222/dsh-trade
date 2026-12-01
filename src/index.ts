@@ -250,8 +250,69 @@ function listWorkspaces(): WorkspaceRow[] {
   return out
 }
 
-/** POST 的 JSON body：绑定请求体很小，超过 4KB 直接截断。 */
-async function readJsonBody(req: IncomingMessage): Promise<Record<string, unknown>> {
+// 美股 K 线兜底：腾讯 `usfqkline` 接口。指数代码映射（腾讯口径），个股直接用 US<代码>。
+const TENCENT_US_KLINE = 'https://web.ifzq.gtimg.cn/appstock/app/usfqkline/get'
+const US_INDEX_TENCENT: Record<string, string> = {
+  '^DJI': 'usDJI',
+  '^IXIC': 'usIXIC',
+  '^GSPC': 'usINX',
+  '^NDX': 'usNDX',
+}
+/** 周期映射：腾讯只支持 day/week/month；分钟级不兜底（缺数据比错数据好）。 */
+function usKlinePeriod(interval: string): 'day' | 'week' | 'month' | null {
+  if (interval === '1d' || interval === '1D') return 'day'
+  if (interval === '1w' || interval === '1W') return 'week'
+  if (interval === '1M') return 'month'
+  return null
+}
+function usKlineCode(symbol: string): string {
+  const mapped = US_INDEX_TENCENT[symbol.toUpperCase()]
+  if (mapped !== undefined) return mapped
+  return `us${symbol.replace(/[^A-Za-z0-9.]/g, '').toUpperCase()}`
+}
+/** 腾讯日线行：`[date, open, close, high, low, volume, ...]`。 */
+async function fetchUsKlinesTencent(
+  symbol: string,
+  interval: string,
+  limit: number,
+): Promise<{ openTime: number; open: number; high: number; low: number; close: number; volume: number; closeTime: number }[]> {
+  const period = usKlinePeriod(interval)
+  if (period === null) return []
+  const code = usKlineCode(symbol)
+  const url = `${TENCENT_US_KLINE}?param=${encodeURIComponent(code)},${period},,,${limit},qfq`
+  const res = await fetch(url, { headers: { 'user-agent': 'Mozilla/5.0', referer: 'https://gu.qq.com/' } })
+  if (!res.ok) throw new Error(`tencent us kline ${symbol}: HTTP ${res.status}`)
+  const payload = (await res.json()) as { data?: Record<string, Record<string, unknown>> }
+  const entry = payload.data?.[code] ?? payload.data?.[`${code}.OQ`]
+  const rows = entry?.[period] as unknown[] | undefined
+  if (!Array.isArray(rows)) return []
+  const out: { openTime: number; open: number; high: number; low: number; close: number; volume: number; closeTime: number }[] = []
+  for (const raw of rows) {
+    if (!Array.isArray(raw) || raw.length < 6) continue
+    const date = String(raw[0] ?? '')
+    const open = Number(raw[1])
+    const close = Number(raw[2])
+    const high = Number(raw[3])
+    const low = Number(raw[4])
+    const volume = Number(raw[5])
+    if (!date || !Number.isFinite(open) || !Number.isFinite(close)) continue
+    const openTime = Date.parse(`${date}T00:00:00Z`)
+    if (!Number.isFinite(openTime)) continue
+    out.push({
+      openTime,
+      open,
+      high: Number.isFinite(high) ? high : Math.max(open, close),
+      low: Number.isFinite(low) ? low : Math.min(open, close),
+      close,
+      volume: Number.isFinite(volume) ? volume : 0,
+      closeTime: openTime + 24 * 60 * 60 * 1000 - 1,
+    })
+  }
+  out.sort((a, b) => a.openTime - b.openTime)
+  return out
+}
+
+/** POST 的 JSON body：绑定请求体很小，超过 4KB 直接截断。 */async function readJsonBody(req: IncomingMessage): Promise<Record<string, unknown>> {
   const chunks: Buffer[] = []
   let size = 0
   for await (const chunk of req) {
@@ -605,6 +666,44 @@ export function apply(ctx: {
       }
     }
     ctx.effect(() => webServer.register({ kind: 'prefix', path: '/dshtrading-panel/api/heatmap', handler: heatmapHandler }), 'dsh-trading-panel: /dshtrading-panel/api/heatmap route')
+
+    // 美股 K 线兜底（独立前缀）：`/dshtrading-panel/api/klines-us`
+    // 背景：us 市场的 provider 是 yahoo，国内直连被 403；本机代理（Clash 12450）没开时
+    // 标准 `/dshtrading/api/klines` 整段失败、指数与个股的 K 线都是空白。腾讯美股 K 线
+    // 直连可用（不需要代理），只作兜底：客户端在标准路径失败后才打这里。
+    const usKlineHandler = async (req: IncomingMessage, res: ServerResponse): Promise<void> => {
+      const rejection = connection.requestRejection(req)
+      if (rejection !== undefined) {
+        res.writeHead(rejection)
+        res.end(rejection === 401 ? 'unauthorized' : 'forbidden')
+        return
+      }
+      if (req.method !== 'GET') {
+        sendJson(res, 405, { ok: false, code: 'USKLINE_METHOD', message: 'GET only' })
+        return
+      }
+      const url = new URL(req.url ?? '/', 'http://dsh.local')
+      const symbol = (url.searchParams.get('symbol') ?? '').trim()
+      const interval = (url.searchParams.get('interval') ?? '1d').trim()
+      const limitRaw = Number(url.searchParams.get('limit') ?? '300')
+      const limit = Math.min(1000, Math.max(20, Number.isFinite(limitRaw) ? Math.round(limitRaw) : 300))
+      if (symbol === '') {
+        sendJson(res, 400, { ok: false, code: 'USKLINE_SYMBOL', message: 'symbol required' })
+        return
+      }
+      try {
+        const klines = await fetchUsKlinesTencent(symbol, interval, limit)
+        if (klines.length === 0) {
+          sendJson(res, 404, { ok: false, code: 'USKLINE_EMPTY', message: `no bars for ${symbol} ${interval}` })
+          return
+        }
+        sendJson(res, 200, { ok: true, provider: 'tencent-us', symbol, interval, klines })
+      } catch (error) {
+        const message = error instanceof Error ? error.message : String(error)
+        sendJson(res, 502, { ok: false, code: 'USKLINE_UPSTREAM', message })
+      }
+    }
+    ctx.effect(() => webServer.register({ kind: 'prefix', path: '/dshtrading-panel/api/klines-us', handler: usKlineHandler }), 'dsh-trading-panel: /dshtrading-panel/api/klines-us route')
 
     // 全球指数条（独立前缀）：`/dshtrading-panel/api/indices`
     // 不依赖连接器：腾讯为主（沪深港美英），新浪补日经/DAX；20s 缓存，带交易状态。

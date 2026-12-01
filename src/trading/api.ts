@@ -74,10 +74,22 @@ export async function fetchTickers(market: MarketId, symbols: string[], provider
   return wire.tickers ?? {}
 }
 
+/**
+ * 美股 K 线兜底：us 市场的 provider 是 yahoo，国内直连被 403；本机代理（Clash 12450）
+ * 没开时标准 `/dshtrading/api/klines` 整段失败——指数与个股都变成空白图。
+ * 宿主半另有一路腾讯日线（直连可用、不需要代理），只在标准路径失败后补一次；
+ * 兜底只覆盖日线/周线/月线，分钟级仍按原错误抛出（缺数据好过错数据）。
+ */
+async function fetchUsKlineFallback(symbol: string, interval: string, limit: number): Promise<{ klines: Kline[]; provider?: string }> {
+  const query = new URLSearchParams({ symbol, interval, limit: String(limit) })
+  const wire = await getJson<{ klines: Kline[] }>(`/dshtrading-panel/api/klines-us?${query.toString()}`)
+  const klines = Array.isArray(wire.klines) ? wire.klines : []
+  return klines.length > 0 ? { klines, provider: 'tencent-us' } : { klines }
+}
+
 export async function fetchKlines(market: MarketId, symbol: string, interval: string, limit: number): Promise<Kline[]> {
-  const query = new URLSearchParams({ market, symbol, interval, limit: String(limit) })
-  const wire = await getJson<{ klines: Kline[] }>(`/dshtrading/api/klines?${query.toString()}`)
-  return Array.isArray(wire.klines) ? wire.klines : []
+  const { klines } = await fetchKlinesFrom(market, symbol, interval, limit)
+  return klines
 }
 
 /**
@@ -87,9 +99,18 @@ export async function fetchKlines(market: MarketId, symbol: string, interval: st
  */
 export async function fetchKlinesFrom(market: MarketId, symbol: string, interval: string, limit: number): Promise<{ klines: Kline[]; provider?: string }> {
   const query = new URLSearchParams({ market, symbol, interval, limit: String(limit) })
-  const wire = await getJson<{ klines: Kline[]; provider?: string }>(`/dshtrading/api/klines?${query.toString()}`)
-  const klines = Array.isArray(wire.klines) ? wire.klines : []
-  return typeof wire.provider === 'string' && wire.provider !== '' ? { klines, provider: wire.provider } : { klines }
+  try {
+    const wire = await getJson<{ klines: Kline[]; provider?: string }>(`/dshtrading/api/klines?${query.toString()}`)
+    const klines = Array.isArray(wire.klines) ? wire.klines : []
+    return typeof wire.provider === 'string' && wire.provider !== '' ? { klines, provider: wire.provider } : { klines }
+  } catch (error) {
+    if (market !== 'us') throw error
+    try {
+      return await fetchUsKlineFallback(symbol, interval, limit)
+    } catch {
+      throw error
+    }
+  }
 }
 
 /**
