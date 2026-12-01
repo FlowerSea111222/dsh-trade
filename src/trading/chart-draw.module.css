@@ -24,10 +24,9 @@
   gap: 6px;
   padding: 4px 6px;
   border: 1px solid var(--dsw-futu-border-default, #e3e6ea);
-  border-radius: 8px;
-  background: color-mix(in srgb, var(--dsw-futu-bg-elevated, #ffffff) 92%, transparent);
-  box-shadow: 0 4px 14px rgba(0, 0, 0, 0.16);
-  backdrop-filter: blur(6px);
+  border-radius: var(--dsw-futu-radius-lg, 8px);
+  background: var(--dsw-futu-bg-surface, #1e222d);
+  box-shadow: 0 4px 14px rgba(0, 0, 0, 0.25);
 }
 
 .tools {
@@ -39,9 +38,9 @@
   height: 22px;
   padding: 0 7px;
   border: none;
-  border-radius: 5px;
+  border-radius: var(--dsw-futu-radius-sm, 4px);
   background: transparent;
-  color: var(--dsw-futu-text-secondary, #6b7280);
+  color: var(--dsw-futu-text-secondary, #a0a6b5);
   font-size: 11px;
   line-height: 22px;
   cursor: pointer;
@@ -49,21 +48,21 @@
 }
 
 .tool:hover {
-  background: var(--dsw-futu-bg-hover, rgba(0, 0, 0, 0.06));
-  color: var(--dsw-futu-text-primary, #1a1e24);
+  background: var(--dsw-futu-bg-surface-hover, rgba(255, 255, 255, 0.08));
+  color: var(--dsw-futu-text-primary, #f0f2f5);
 }
 
 .tool[data-active='true'] {
-  background: color-mix(in srgb, var(--dsw-futu-accent, #3b82f6) 18%, transparent);
-  color: var(--dsw-futu-text-primary, #1a1e24);
+  background: var(--dsw-futu-bg-surface-active, rgba(255, 255, 255, 0.12));
+  color: var(--dsw-futu-text-primary, #f0f2f5);
 }
 
 .colors {
   display: inline-flex;
   gap: 4px;
   padding: 0 4px;
-  border-left: 1px solid var(--dsw-futu-border-default, #e3e6ea);
-  border-right: 1px solid var(--dsw-futu-border-default, #e3e6ea);
+  border-left: 1px solid var(--dsw-futu-border-default, #2e3342);
+  border-right: 1px solid var(--dsw-futu-border-default, #2e3342);
 }
 
 .swatch {
@@ -76,11 +75,11 @@
 }
 
 .swatch[data-active='true'] {
-  box-shadow: 0 0 0 2px var(--dsw-futu-bg-elevated, #ffffff), 0 0 0 3px currentColor;
+  box-shadow: 0 0 0 2px var(--dsw-futu-bg-surface, #1e222d), 0 0 0 3px currentColor;
 }
 
 .hint {
   font-size: 10px;
-  color: var(--dsw-futu-text-tertiary, #9aa1ac);
+  color: var(--dsw-futu-text-tertiary, #8a919c);
   white-space: nowrap;
 }
