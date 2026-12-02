@@ -136,7 +136,7 @@
   padding: 7px 9px;
   border-radius: 6px;
   border: 1px solid var(--dsw-futu-border-default, #e3e6ea);
-  background: var(--dsw-futu-bg-elevated, #fff);
+  background: var(--dsw-futu-bg-surface, #fff);
   box-shadow: 0 6px 18px rgba(0, 0, 0, 0.18);
   pointer-events: none;
   font-size: 11px;

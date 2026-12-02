@@ -37,7 +37,7 @@
 
 .more:hover {
   color: var(--dsw-futu-text-primary, #1a1e24);
-  background: var(--dsw-futu-bg-hover, rgba(0, 0, 0, 0.04));
+  background: var(--dsw-futu-bg-surface-hover, rgba(0, 0, 0, 0.04));
 }
 
 .sums {
@@ -95,7 +95,7 @@
 }
 
 .row:hover {
-  background: var(--dsw-futu-bg-hover, rgba(0, 0, 0, 0.04));
+  background: var(--dsw-futu-bg-surface-hover, rgba(0, 0, 0, 0.04));
 }
 
 .symbol {

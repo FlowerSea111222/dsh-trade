@@ -41,7 +41,7 @@
 
 .gear:hover,
 .gear[aria-expanded='true'] {
-  background: var(--dsw-futu-bg-hover, rgba(0, 0, 0, 0.05));
+  background: var(--dsw-futu-bg-surface-hover, rgba(0, 0, 0, 0.05));
   color: var(--dsw-futu-text-primary, #1a1e24);
 }
 
@@ -65,7 +65,7 @@
 }
 
 .row:hover {
-  background: var(--dsw-futu-bg-hover, rgba(0, 0, 0, 0.04));
+  background: var(--dsw-futu-bg-surface-hover, rgba(0, 0, 0, 0.04));
 }
 
 .name {
@@ -154,7 +154,7 @@
   flex-direction: column;
   border: 1px solid var(--dsw-futu-border-default, #e3e6ea);
   border-radius: 8px;
-  background: var(--dsw-futu-bg-elevated, #ffffff);
+  background: var(--dsw-futu-bg-surface, #ffffff);
   box-shadow: 0 8px 24px rgba(0, 0, 0, 0.18);
   overflow: hidden;
 }
@@ -184,7 +184,7 @@
 }
 
 .menuClose:hover {
-  background: var(--dsw-futu-bg-hover, rgba(0, 0, 0, 0.05));
+  background: var(--dsw-futu-bg-surface-hover, rgba(0, 0, 0, 0.05));
 }
 
 .menuList {
@@ -203,7 +203,7 @@
 }
 
 .menuRow:hover {
-  background: var(--dsw-futu-bg-hover, rgba(0, 0, 0, 0.04));
+  background: var(--dsw-futu-bg-surface-hover, rgba(0, 0, 0, 0.04));
 }
 
 .menuRow input {
@@ -244,7 +244,7 @@
 
 .menuReset:hover {
   color: var(--dsw-futu-text-primary, #1a1e24);
-  background: var(--dsw-futu-bg-hover, rgba(0, 0, 0, 0.04));
+  background: var(--dsw-futu-bg-surface-hover, rgba(0, 0, 0, 0.04));
 }
 
 /* 可点的指数行：悬停/键盘聚焦给一点反馈，别抢了行情主色。 */
@@ -253,7 +253,7 @@
 }
 
 .row[data-clickable='true']:hover {
-  background: var(--dsw-futu-bg-hover, rgba(0, 0, 0, 0.05));
+  background: var(--dsw-futu-bg-surface-hover, rgba(0, 0, 0, 0.05));
 }
 
 .row[data-clickable='true']:focus-visible {
