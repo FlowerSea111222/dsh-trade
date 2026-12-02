@@ -1,4 +1,4 @@
-# dsh-trade · 交易工作台
+# dsh-trading-panel · 交易工作台
 
 把 [dsh-trading](https://github.com/zhu1090093659/dsh-trading) 的三栏交易界面，做成 **DeepSeek Harness 客户端左侧导航行 + 全页面板**。
 
@@ -37,8 +37,8 @@ DSH_HOME=~/.dsh dsh plugin --profile desktop add \
   @dshtrading/global@0.7.1 @dshtrading/gui@0.7.1
 
 # 2. 装本插件（仓库里带构建产物 lib/，装完即可用）
-git clone https://github.com/FlowerSea111222/dsh-trade.git
-DSH_HOME=~/.dsh dsh plugin --profile desktop add "file:$PWD/dsh-trade"
+git clone https://github.com/FlowerSea111222/dsh-trading-panel.git
+DSH_HOME=~/.dsh dsh plugin --profile desktop add "file:$PWD/dsh-trading-panel"
 ```
 
 顺序很重要：`bundles` 数组里本插件必须排在 `@dshtrading/gui` **之后**（patch 按行 id 整行替换 GUI 的壳行）。装完重启 DeepSeek Harness，左侧栏「交易工作台」在「插件」与「自动化任务」之间。
